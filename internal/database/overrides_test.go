@@ -33,3 +33,31 @@ func TestOverrideAfterReset(t *testing.T) {
 		t.Fatalf("expected row %d restored with score 0 and status success, got %+v", before[0].ID, got)
 	}
 }
+
+func TestOverrideScoreMigration(t *testing.T) {
+	db := testdb.Open(t)
+	// Reproduce the column type used by servers with integer-only grades.
+	if err := db.Exec("ALTER TABLE overridden_scores ALTER COLUMN score TYPE bigint").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(`INSERT INTO overridden_scores (gitlab_login, task, score, status)
+        VALUES ('alice', 'project', 3250, 'success')`).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.OverriddenScore{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AddOverride("bob", "exam", 9.81, models.PipelineStatusSuccess); err != nil {
+		t.Fatal(err)
+	}
+	// A second startup must preserve both old overrides and new grades.
+	if err := db.AutoMigrate(&models.OverriddenScore{}); err != nil {
+		t.Fatal(err)
+	}
+	for login, want := range map[string]float64{"alice": 3250, "bob": 9.81} {
+		rows, err := db.ListUserOverrides(login)
+		if err != nil || len(rows) != 1 || rows[0].Score != want {
+			t.Fatalf("after migration for %s: got %+v, err %v, want %g", login, rows, err, want)
+		}
+	}
+}

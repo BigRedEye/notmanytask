@@ -178,7 +178,7 @@ func (s apiService) override(c *gin.Context) {
 		return
 	}
 
-	err = s.server.db.AddOverride(req.Login, req.Task, req.Score, req.Status)
+	err = s.server.db.AddOverride(req.Login, req.Task, float64(req.Score), req.Status)
 	if err != nil {
 		s.log.Error("Failed to override score", zap.String("task", req.Task), lf.GitlabLogin(req.Login), zap.Int("score", req.Score), zap.String("status", req.Status), zap.Error(err))
 		onError(http.StatusInternalServerError, err)

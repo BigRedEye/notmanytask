@@ -155,7 +155,10 @@ func TestGradeBatch(t *testing.T) {
 		`{"login":"alice","task":"exercise","action":"reset"}`,
 		`{"login":"bob","task":"exam_first","score":11}`,
 		`{"login":"bob","task":"exam_first","score":-1}`,
-		`{"login":"bob","task":"exam_first","score":0.5}`,
+		`{"login":"bob","task":"exam_first","score":10.01}`,
+		`{"login":"bob","task":"exam_first","score":0.005}`,
+		`{"login":"bob","task":"exam_first","score":6.75000000000000001}`,
+		`{"login":"bob","task":"exam_first","score":"6.75"}`,
 		`{"login":"bob","task":"exam_first"}`,
 		`{"login":"bob","task":"exam_second","action":"auto"}`,
 		`{"login":"bob","task":"exam_second","score":0,"action":"pending"}`,
@@ -181,7 +184,7 @@ func TestManualGradeStandings(t *testing.T) {
 	alice := gradeStudent(t, s, "alice", 1)
 	gradeStudent(t, s, "bob", 2)
 	cookie := studentCookie(t, s, alice)
-	set := func(login, task string, score int, status string) {
+	set := func(login, task string, score float64, status string) {
 		t.Helper()
 		if err := s.db.AddOverride(login, task, score, status); err != nil {
 			t.Fatal(err)

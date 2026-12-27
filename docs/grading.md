@@ -32,7 +32,7 @@ merge requests, flags and deadline penalties have no effect.
 |---|---|
 | Missing or reset | Use `default`, which is `pending` unless set to `auto` |
 | Explicit `pending` | Attendance recorded, automatic credit disabled until graded or reset |
-| Integer from zero to the task maximum | Use the recorded score even if it lowers the mark |
+| Score from zero to the task maximum, up to two decimal places | Use the recorded score even if it lowers the mark |
 
 ## Calculation
 
@@ -78,7 +78,7 @@ use the same group denominator.
 - Manual task statuses are `scored`, `auto` and `pending`. Unresolved
   automatic and pending tasks have zero points in totals and a null
   score in the breakdown.
-- `Score` includes all tasks. Automatic scores and totals can be
+- `Score` includes all tasks. Manual scores, automatic scores and totals can be
   fractional. Update clients that read these fields as integers before
   enabling automatic tasks. `MaxScore` sums the task maxima.
 - Courses without `maxMark` keep an unrounded weighted sum in
@@ -102,7 +102,7 @@ For one task, create a CSV file with this header and one row per student.
 
 ```csv
 login,score
-alice,7
+alice,6.75
 bob,0
 ```
 
@@ -116,8 +116,10 @@ nmt dump standings > standings.tsv
 ```
 
 For multiple tasks, omit `--task` and use the header `login,task,score`.
-Use `-` as the filename for stdin. A score must be an integer in the task's
-range, `pending` or `reset`. Omitted rows keep their previous values.
+Use `-` as the filename for stdin. Enter a score in the task's range with
+up to two decimal places, `pending` or `reset`. The CLI accepts `6.75` or
+`6,75`. Quote decimal commas in CSV, for example `alice,"6,75"`.
+Omitted rows keep their previous values.
 An empty score, unknown student, wrong group, non-manual task, duplicate
 login/task pair or invalid score rejects the entire file.
 
@@ -138,7 +140,7 @@ Send a JSON body to `POST /api/grades` with the teacher token in the
   "group": "hse",
   "dry_run": true,
   "grades": [
-    {"login": "alice", "task": "exam/first", "score": 7},
+    {"login": "alice", "task": "exam/first", "score": 6.75},
     {"login": "alice", "task": "exam/second", "action": "pending"},
     {"login": "bob", "task": "exam/second", "action": "reset"}
   ]
@@ -151,6 +153,11 @@ and a `changes` list with login, task, before and after values. Read the
 resulting course marks from `GET /api/standings?group=hse`.
 
 ## Records
+
+At startup, the server migrates `overridden_scores.score` from `bigint`
+to `numeric(21,2)`. Existing whole scores keep their values. Back up the
+database before upgrading. An older server can migrate this column back
+to an integer and round fractional grades.
 
 The flag and override endpoints cannot set manual grades. Records are
 keyed by GitLab login and task name. The server rejects a name used for

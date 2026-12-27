@@ -40,23 +40,27 @@ func TestGradeCLI(t *testing.T) {
 	}
 
 	first := filepath.Join(dir, "first.csv")
-	if err := os.WriteFile(first, []byte("login,score\nalice,7\nbob,0\n"), 0600); err != nil {
+	if err := os.WriteFile(first, []byte("login,score\nalice,\"6,75\"\nbob,0\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	preview := run("", "grade", "import", "--task", "exam_first", "--dry-run", first)
-	if !strings.Contains(preview, "alice\texam_first\tpending (default)\t7") {
+	if !strings.Contains(preview, "alice\texam_first\tpending (default)\t6.75") {
 		t.Fatalf("wrong preview: %s", preview)
 	}
 	if records, err := s.db.ListUserOverrides("alice"); err != nil || len(records) != 1 {
 		t.Fatalf("dry run wrote grades: %+v, %v", records, err)
 	}
 	run("", "grade", "import", "--task", "exam_first", first)
+	again := run("", "grade", "import", "--task", "exam_first", "--dry-run", first)
+	if !strings.Contains(again, "alice\texam_first\t6.75\t6.75") {
+		t.Fatalf("wrong stored grade: %s", again)
+	}
 
 	// Read all three views after each write, without clearing the standings cache.
 	check := func(mark int, second, status string) {
 		t.Helper()
 		dump := run("", "--endpoint", server.URL, "dump", "standings", "--group", "hse")
-		want := fmt.Sprintf("\t%d\t70\t7\t%s\tscored\t%s\n", mark, second, status)
+		want := fmt.Sprintf("\t%d\t70\t6.75\t%s\tscored\t%s\n", mark, second, status)
 		if !strings.Contains(dump, want) || !strings.Contains(dump, "\t0\t0\t0\t0\tscored\tauto\n") {
 			t.Fatalf("unexpected dump, want Alice %q and Bob unchanged: %s", want, dump)
 		}
@@ -74,19 +78,24 @@ func TestGradeCLI(t *testing.T) {
 				page, _, _ = strings.Cut(page, "</tr>")
 				want = fmt.Sprintf("<td>%d</td>", mark)
 			}
-			if w.Code != 200 || !strings.Contains(page, want) {
+			if w.Code != 200 || !strings.Contains(page, want) || !strings.Contains(page, "6.75") {
 				t.Fatalf("expected %q on %s, got HTTP %d: %s", want, path, w.Code, page)
 			}
 		}
 	}
 
-	check(7, "7", "auto")
+	check(7, "6.892857142857143", "auto")
 	run("", "grade", "set", "--user", "alice", "--task", "exam_second", "--pending")
 	check(0, "pending", "pending")
 	run("", "grade", "set", "--user", "alice", "--task", "exam_second", "--score", "0")
 	check(5, "0", "scored")
 	run("", "grade", "reset", "--user", "alice", "--task", "exam_second")
-	check(7, "7", "auto")
-	run("login,task,score\nalice,exam_first,7\nalice,exam_second,10\n", "grade", "import", "-")
+	check(7, "6.892857142857143", "auto")
+	run("login,task,score\nalice,exam_first,6.75\nalice,exam_second,10\n", "grade", "import", "-")
 	check(8, "10", "scored")
+	changed := run("", "grade", "set", "--user", "alice", "--task", "exam_second", "--score", "9.81")
+	if !strings.Contains(changed, "alice\texam_second\t10\t9.81") {
+		t.Fatalf("wrong change: %s", changed)
+	}
+	check(8, "9.81", "scored")
 }

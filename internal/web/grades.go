@@ -55,7 +55,7 @@ func (s apiService) grades(c *gin.Context) {
 			case api.GradePending:
 				err = tx.AddOverride(grade.Login, grade.Task, 0, models.PipelineStatusPending)
 			default:
-				err = tx.AddOverride(grade.Login, grade.Task, *grade.Score, models.PipelineStatusSuccess)
+				err = tx.AddOverride(grade.Login, grade.Task, float64(*grade.Score), models.PipelineStatusSuccess)
 			}
 			if err != nil {
 				return err
@@ -104,15 +104,15 @@ func previewGrades(d *deadlines.Deadlines, req api.GradesRequest, records map[st
 		if old, ok := records[g.Login][g.Task]; ok {
 			change.Before = old.Status
 			if old.Status == models.PipelineStatusSuccess {
-				change.Before = strconv.Itoa(old.Score)
+				change.Before = strconv.FormatFloat(old.Score, 'f', -1, 64)
 			}
 		}
 		switch {
 		case g.Action == "" && g.Score != nil:
-			if *g.Score < 0 || *g.Score > task.Score {
+			if *g.Score < 0 || *g.Score > api.GradeScore(task.Score) {
 				return nil, invalid(fmt.Sprintf("score must be in 0..%d", task.Score))
 			}
-			change.After = strconv.Itoa(*g.Score)
+			change.After = strconv.FormatFloat(float64(*g.Score), 'f', -1, 64)
 		case g.Action == api.GradePending && g.Score == nil:
 			change.After = api.GradePending
 		case g.Action == api.GradeReset && g.Score == nil:

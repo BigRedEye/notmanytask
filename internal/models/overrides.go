@@ -10,6 +10,6 @@ type OverriddenScore struct {
 	GitlabLogin string `gorm:"uniqueIndex:idx_overrides"`
 	Task        string `gorm:"uniqueIndex:idx_overrides"`
 
-	Score  int
+	Score  float64 `gorm:"precision:21;scale:2"`
 	Status PipelineStatus
 }

@@ -6,11 +6,16 @@ import (
 	"strconv"
 )
 
-// Contribution uses the decimal weight from the configuration. Using the
-// binary float directly can move an exact half mark below the rounding line.
-func (g ScoringGroup) Contribution(points int) *big.Rat {
-	weight, _ := new(big.Rat).SetString(strconv.FormatFloat(g.Weight, 'g', -1, 64))
-	return weight.Mul(weight, big.NewRat(int64(points), int64(g.MaxScore)))
+// Use the decimal values of both weights and grades. Using binary floats
+// directly can move an exact half mark below the rounding line.
+func decimalRat(value float64) *big.Rat {
+	r, _ := new(big.Rat).SetString(strconv.FormatFloat(value, 'g', -1, 64))
+	return r
+}
+
+func (g ScoringGroup) Contribution(points float64) *big.Rat {
+	share := new(big.Rat).Mul(decimalRat(points), decimalRat(g.Weight))
+	return share.Quo(share, big.NewRat(int64(g.MaxScore), 1))
 }
 
 func (d *Deadlines) validateMark() error {
@@ -42,7 +47,7 @@ func (d *Deadlines) validateMark() error {
 				return fmt.Errorf("manual task %q needs a positive group maxScore", task.Task)
 			}
 			if task.Default == TaskDefaultAuto {
-				remaining.Sub(remaining, g.Contribution(task.Score))
+				remaining.Sub(remaining, g.Contribution(float64(task.Score)))
 			}
 		}
 	}

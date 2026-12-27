@@ -360,7 +360,7 @@ func (db *DataBase) ListOverrides() (overrides []models.OverriddenScore, err err
 	return
 }
 
-func (db *DataBase) AddOverride(gitlabLogin, task string, score int, status models.PipelineStatus) error {
+func (db *DataBase) AddOverride(gitlabLogin, task string, score float64, status models.PipelineStatus) error {
 	overridenScore := &models.OverriddenScore{
 		GitlabLogin: gitlabLogin,
 		Task:        task,

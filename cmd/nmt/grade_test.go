@@ -20,10 +20,14 @@ func TestReadGrades(t *testing.T) {
 	if err != nil || len(grades) != 1 || grades[0].Action != api.GradeReset || grades[0].Task != "exam" {
 		t.Fatalf("multi-task CSV: %+v, %v", grades, err)
 	}
+	grades, err = readGrades(strings.NewReader("login,score\nalice,6.75\nbob,\"9,8\"\n"), "exam")
+	if err != nil || len(grades) != 2 || *grades[0].Score != 6.75 || *grades[1].Score != 9.8 {
+		t.Fatalf("fractional CSV: %+v, %v", grades, err)
+	}
 	for _, csv := range []string{
 		"", "login,score\n", "user,score\nalice,5", "login,task,score\nalice,exam,5",
 		"login,score\n,5", "login,score\nalice,5\nbob,", "login,score\nalice,auto",
-		"login,score\nalice,7.5", "login,score\nalice,1,2",
+		"login,score\nalice,7.501", "login,score\nalice,NaN", "login,score\nalice,1e1", "login,score\nalice,1,2",
 	} {
 		if got, err := readGrades(strings.NewReader(csv), "exam"); err == nil || got != nil {
 			t.Errorf("accepted invalid CSV %q: %+v, %v", csv, got, err)

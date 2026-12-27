@@ -39,8 +39,8 @@ func (t *ScoredTask) scoreManual(task deadlines.Task, record *models.OverriddenS
 		t.Status = TaskStatusAuto
 	case record == nil || record.Status == models.PipelineStatusPending:
 		t.Status = TaskStatusPending
-	case record.Status == models.PipelineStatusSuccess && record.Score >= 0 && record.Score <= task.Score:
-		t.Status, t.Score = TaskStatusScored, float64(record.Score)
+	case record.Status == models.PipelineStatusSuccess && record.Score >= 0 && record.Score <= float64(task.Score):
+		t.Status, t.Score = TaskStatusScored, record.Score
 	default:
 		return fmt.Errorf("invalid manual grade for task %q", task.Task)
 	}
@@ -48,7 +48,7 @@ func (t *ScoredTask) scoreManual(task deadlines.Task, record *models.OverriddenS
 }
 
 // calculateGrade runs after scoring submissions and teacher records, before
-// any display reordering. All inputs except automatic scores are integral.
+// any display reordering. Only homework subtotals are integral.
 func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 	type subtotal struct{ points, maxScore int }
 	homework := make(map[*deadlines.ScoringGroup]subtotal)
@@ -73,7 +73,7 @@ func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 			}
 
 			manualMax[g] += t.MaxScore
-			weight := g.Contribution(t.MaxScore)
+			weight := g.Contribution(float64(t.MaxScore))
 			item := GradeItem{Group: g.Name, Task: t.Task, Status: t.Status, MaxScore: t.MaxScore, Score: &t.Score}
 			item.Weight, _ = weight.Float64()
 			switch t.Status {
@@ -102,7 +102,7 @@ func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 					// All homework in this group is extra credit.
 					item.MaxScore = hw.maxScore
 				}
-				item.Weight, _ = g.Contribution(item.MaxScore).Float64()
+				item.Weight, _ = g.Contribution(float64(item.MaxScore)).Float64()
 			}
 			item.addContribution(g, &known)
 			grade.Items = append(grade.Items, item)
@@ -130,7 +130,7 @@ func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 }
 
 func (item *GradeItem) addContribution(g *deadlines.ScoringGroup, known *big.Rat) {
-	share := g.Contribution(int(*item.Score))
+	share := g.Contribution(*item.Score)
 	known.Add(known, share)
 	value, _ := share.Float64()
 	item.Contribution = &value

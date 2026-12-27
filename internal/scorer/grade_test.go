@@ -38,7 +38,7 @@ func gradeDeadlines(t *testing.T, body string) *deadlines.Deadlines {
 	return d
 }
 
-func scored(task string, points int) models.OverriddenScore {
+func scored(task string, points float64) models.OverriddenScore {
 	return models.OverriddenScore{GitlabLogin: "student", Task: task, Score: points, Status: models.PipelineStatusSuccess}
 }
 
@@ -88,6 +88,7 @@ func TestAdvancedCourseGrade(t *testing.T) {
 	}{
 		{"missing first", nil, TaskStatusAuto, 0, 0, 0},
 		{"automatic", []models.OverriddenScore{scored("k1", 7), other}, TaskStatusAuto, 53.0 / 7, 53.0 / 7, 8},
+		{"fractional first", []models.OverriddenScore{scored("k1", 6.75)}, TaskStatusAuto, 5.225 / 0.7, 5.225 / 0.7, 7},
 		{"attended", []models.OverriddenScore{scored("k1", 7), pending}, TaskStatusPending, 0, 0, 0},
 		{"lower score replaces auto", []models.OverriddenScore{scored("k1", 7), scored("k2", 7)}, TaskStatusScored, 7, 7.4, 7},
 		{"explicit zero", []models.OverriddenScore{scored("k1", 7), scored("k2", 0)}, TaskStatusScored, 0, 5.3, 5},
@@ -133,12 +134,14 @@ func TestAdvancedCourseGrade(t *testing.T) {
 func TestGradeRoundingAndExtraCredit(t *testing.T) {
 	d := gradeDeadlines(t, advanced)
 	for _, tc := range []struct {
-		weekly, large, bonus, k1, k2 int
+		weekly, large, bonus, k1, k2 float64
 		raw, mark                    float64
 	}{
 		// Adding the contributions in binary floating point gives 3.4999999999999996.
 		{310, 1950, 880, 3, 0, 3.5, 4},
 		{310, 1949, 880, 3, 0, 3.499, 3},
+		{0, 500, 0, 6.71, 3.29, 3.5, 4},
+		{0, 500, 0, 6.71, 3.28, 3.497, 3},
 		{0, 3250, 0, 0, 0, 3.25, 3},
 		{0, 0, 0, 0, 0, 0, 0},
 		{3100, 3250, 1600, 10, 10, 11.25, 10},
@@ -188,7 +191,7 @@ assignments:
   - {task: b, kind: manual, default: auto, score: 30}
 `)
 	for _, points := range []int{30, 40} {
-		s := courseScores(t, d, scored("hw", points))
+		s := courseScores(t, d, scored("hw", float64(points)))
 		if s.Breakdown.AutoWeight != 5 || s.Breakdown.Known != float64(points)/10 || s.FinalMark != float64(points)/5 {
 			t.Fatalf("unexpected grade: %+v", s)
 		}
@@ -231,7 +234,7 @@ assignments:
 - {title: More, tasks: [{task: b, score: 125}]}
 `)
 	for _, points := range []int{0, 11, 125} {
-		s := courseScores(t, d, scored("a", 100), scored("b", points))
+		s := courseScores(t, d, scored("a", 100), scored("b", float64(points)))
 		if s.Breakdown != nil || s.FinalMark != float64(100+points)/20 {
 			t.Fatalf("unexpected legacy grade: %+v", s)
 		}

@@ -6,13 +6,16 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/bigredeye/notmanytask/api"
 )
+
+func parseGradeScore(s string) (api.GradeScore, error) {
+	return api.ParseGradeScore(strings.ReplaceAll(s, ",", "."))
+}
 
 func makeGradeCommand() *cobra.Command {
 	var req api.GradesRequest
@@ -35,9 +38,9 @@ func makeGradeCommand() *cobra.Command {
 		case pending:
 			g.Action = api.GradePending
 		case c.Flags().Changed("score"):
-			points, err := strconv.Atoi(score)
+			points, err := parseGradeScore(score)
 			if err != nil {
-				return fmt.Errorf("--score must be a decimal integer")
+				return fmt.Errorf("--score: %w", err)
 			}
 			g.Score = &points
 		default:
@@ -48,7 +51,7 @@ func makeGradeCommand() *cobra.Command {
 	}
 
 	set := &cobra.Command{Use: "set", Short: "Record a score or mark attendance", Args: cobra.NoArgs, RunE: single}
-	set.Flags().StringVar(&score, "score", "", "Score, including an explicit zero")
+	set.Flags().StringVar(&score, "score", "", "Score with up to two decimal places, including zero")
 	set.Flags().BoolVar(&pending, "pending", false, "Mark attendance pending a score, disabling automatic credit")
 	set.MarkFlagsMutuallyExclusive("score", "pending")
 	reset := &cobra.Command{Use: "reset", Short: "Restore the task default", Args: cobra.NoArgs, RunE: single}
@@ -60,7 +63,7 @@ func makeGradeCommand() *cobra.Command {
 		Use:   "import FILE",
 		Short: "Import login,task,score CSV or login,score with --task (use - for stdin)",
 		Long: "Apply one CSV file atomically. Use login,task,score or login,score with --task.\n" +
-			"Scores are integers, pending or reset. Use - for stdin.",
+			"Use a score with up to two decimal places, pending or reset. Use - for stdin.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			in := c.InOrStdin()
@@ -140,9 +143,9 @@ func readGrades(in io.Reader, task string) ([]api.Grade, error) {
 		case api.GradePending, api.GradeReset:
 			g.Action = value
 		default:
-			score, err := strconv.Atoi(value)
+			score, err := parseGradeScore(value)
 			if err != nil {
-				return nil, fmt.Errorf("CSV line %d: expected an integer, pending or reset, got %q", line, value)
+				return nil, fmt.Errorf("CSV line %d: expected a score with up to two decimal places, pending or reset, got %q", line, value)
 			}
 			g.Score = &score
 		}

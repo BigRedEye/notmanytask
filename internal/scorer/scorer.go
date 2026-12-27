@@ -379,7 +379,7 @@ func (s Scorer) calcUserScoresImpl(
 			}
 
 			if override != nil {
-				tasks[i].Score = float64(override.Score)
+				tasks[i].Score = override.Score
 				tasks[i].Status = ClassifyPipelineStatus(override.Status)
 				tasks[i].Overridden = true
 			}
