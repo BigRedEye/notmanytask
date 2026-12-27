@@ -89,7 +89,7 @@ func LoadManifest(source string) (*Manifest, error) {
 	return manifest, nil
 }
 
-// publicTasks collects the tasks listed in the deadlines files.
+// Manual tasks have no student repository directory to publish.
 func publicTasks(source string, manifest *Manifest) ([]string, error) {
 	set := make(map[string]bool)
 	for _, file := range manifest.Deadlines {
@@ -103,7 +103,9 @@ func publicTasks(source string, manifest *Manifest) ([]string, error) {
 		}
 		for _, group := range parsed.Assignments {
 			for _, task := range group.Tasks {
-				set[task.Task] = true
+				if task.Kind != deadlines.TaskKindManual {
+					set[task.Task] = true
+				}
 			}
 		}
 	}

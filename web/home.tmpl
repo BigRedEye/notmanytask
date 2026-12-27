@@ -26,7 +26,7 @@
     overflow: hidden;
 }
 
-.task-success {
+.task-success, .task-scored {
     background-color: #a6e9d5;
     border-color: #4dd4ac;
 }
@@ -36,7 +36,7 @@
     border-color: #f1aeb5;
 }
 
-.task-checking {
+.task-checking, .task-auto {
     border-color: #0d6efd;
     background-color:#9ec5fe;
 }
@@ -45,7 +45,7 @@
     background-color: #f8f9fa;
 }
 
-.task-review_pending {
+.task-review_pending, .task-pending {
     border-color: #ece1be;
     background-color: #fff3cd;
 }
@@ -111,6 +111,13 @@
         {{ end }}
 
         {{ if .Scores }}
+            {{ with .Scores.Breakdown }}
+                <div class="container p-2 mt-4">
+                    <h2>Final mark: {{ $.Scores.FinalMark }} / {{ .MaxMark }}
+                        {{ if $.Scores.GradePending }}<small class="text-muted">pending</small>{{ end }}
+                    </h2>
+                </div>
+            {{ end }}
             {{ range .Scores.Groups }}
                 <div class="container p-2 my-5">
                     <div class="p-2">
@@ -118,9 +125,9 @@
                             <h1 class="row">
                                 <div class="col-8">
                                     {{ .PrettyTitle }}
-                                    <span class="text-muted">{{ .Deadline.String }}</span>
+                                    {{ if not .Deadline.IsZero }}<span class="text-muted">{{ .Deadline.String }}</span>{{ end }}
                                 </div>
-                                <span class="col text-end">Total score: {{ .Score }} / {{ .MaxScore }}</span>
+                                <span class="col text-end">Total score: {{ formatScore .Score }} / {{ .MaxScore }}</span>
                             </h1>
                         </a>
                     </div>
@@ -128,7 +135,7 @@
                     <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-4 text-center">
                         {{ range .Tasks }}
                             <div class="col">
-                                <a href="{{ .TaskUrl }}" class="text-decoration-none text-dark">
+                                {{ if .TaskUrl }}<a href="{{ .TaskUrl }}" class="text-decoration-none text-dark">{{ end }}
                                     <div class="card h-100 task task-{{ .Status }} shadow-hover">
                                         <div class="card-body">
                                             <h3 class="card-title text-nowrap text-dark">{{ .ShortName }}</h3>
@@ -136,7 +143,14 @@
                                                 <a href="{{ .PipelineUrl }}" class="text-decoration-none">
                                             {{ end }}
                                                 <p class="card-text fs-1 text-decoration-none text-dark">
-                                                    {{.Score}} / {{.MaxScore}}
+                                                    {{ if eq .Status "pending" }}
+                                                        pending
+                                                    {{ else if eq .Status "auto" }}
+                                                        {{ if not $.Scores.GradePending }}{{ formatScore .Score }} / {{ .MaxScore }}{{ end }}
+                                                        <small>auto</small>
+                                                    {{ else }}
+                                                        {{ .Score }} / {{ .MaxScore }}
+                                                    {{ end }}
                                                 </p>
                                             {{ if .PipelineUrl }}
                                                 </a>
@@ -146,7 +160,7 @@
                                             {{ end }}
                                         </div>
                                     </div>
-                                </a>
+                                {{ if .TaskUrl }}</a>{{ end }}
                             </div>
                         {{ end }}
                     </div>

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
+	"github.com/bigredeye/notmanytask/internal/deadlines"
 	lf "github.com/bigredeye/notmanytask/internal/logfield"
 	"github.com/bigredeye/notmanytask/internal/models"
 	"github.com/bigredeye/notmanytask/internal/scorer"
@@ -63,8 +64,18 @@ func (s *server) handleFlagSubmit(c *gin.Context) {
 		return
 	}
 
-	err := s.db.SubmitFlag(flag, *user.GitlabLogin)
-	if err != nil {
+	// A flag might predate a deadlines change or come from another group.
+	var allowed []string
+	if d := s.deadlines.GroupDeadlines(user.GroupName); d != nil {
+		for _, assignment := range d.Assignments {
+			for _, task := range assignment.Tasks {
+				if task.Kind != deadlines.TaskKindManual {
+					allowed = append(allowed, task.Task)
+				}
+			}
+		}
+	}
+	if err := s.db.SubmitFlag(flag, *user.GitlabLogin, allowed); err != nil {
 		s.RenderSubmitFlagPageDetails(c, "Unknown flag", "")
 		return
 	}
@@ -109,6 +120,11 @@ func (s *server) makeLinks(user *models.User) *Links {
 func (s *server) RenderHomePage(c *gin.Context) {
 	user := c.MustGet("user").(*models.User)
 	scores, err := s.scorer.CalcUserScores(user)
+	if err != nil {
+		s.logger.Error("Failed to calculate student scores", lf.UserID(user.ID), zap.Error(err))
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
 	reverseScores(scores)
 
 	c.HTML(http.StatusOK, "home.tmpl", gin.H{
@@ -208,9 +224,17 @@ func (s *server) doRenderStandingsPage(c *gin.Context, name string, filter score
 
 	scores, err := s.cache.Fetch(fmt.Sprintf("scores/%s/%s/%s", group, subgroup, name), time.Second*10, func() (interface{}, error) {
 		scores, err := s.scorer.CalcScoreboardWithFilter(group, filter)
+		if err != nil {
+			return nil, err
+		}
 		reverseScoreboardGroups(scores)
-		return scores, err
+		return scores, nil
 	})
+	if err != nil {
+		s.logger.Error("Failed to calculate standings", zap.String("group", group), zap.Error(err))
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
 	c.HTML(http.StatusOK, "standings.tmpl", gin.H{
 		"CourseName":  s.config.Server.CourseName,
 		"Title":       s.config.Server.CourseName,
@@ -221,7 +245,6 @@ func (s *server) doRenderStandingsPage(c *gin.Context, name string, filter score
 		"Groups":      s.makeGroupLinks(group),
 		"GroupLink":   s.standingsLink(group, ""),
 		"Standings":   scores.Value().(*scorer.Standings),
-		"Error":       err,
 		"Links":       links,
 	})
 }

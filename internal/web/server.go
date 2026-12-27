@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	ginzap "github.com/gin-contrib/zap"
@@ -66,15 +67,27 @@ func buildHTMLTemplates(funcMap template.FuncMap) (*template.Template, error) {
 }
 
 func (s *server) run() error {
+	r, err := s.router()
+	if err != nil {
+		return err
+	}
+	s.logger.Info("Starting server", zap.String("bind_address", s.config.Server.ListenAddress))
+	return r.Run(s.config.Server.ListenAddress)
+}
+
+func (s *server) router() (*gin.Engine, error) {
 	funcs := template.FuncMap{
 		"inc": func(i int) int {
 			return i + 1
 		},
 		"prettifyTaskName": filepath.Base,
+		"formatScore": func(score float64) string {
+			return strings.TrimSuffix(fmt.Sprintf("%.2f", score), ".00")
+		},
 	}
 	tmpl, err := buildHTMLTemplates(funcs)
 	if err != nil {
-		return errors.Wrap(err, "Failed to build html templates")
+		return nil, errors.Wrap(err, "Failed to build html templates")
 	}
 
 	gin.SetMode(gin.ReleaseMode)
@@ -89,15 +102,15 @@ func (s *server) run() error {
 	// TODO(BigRedEye): Move cookies to the separate file
 	err = setupAuth(s, r)
 	if err != nil {
-		return errors.Wrap(err, "Failed to setup auth")
+		return nil, errors.Wrap(err, "Failed to setup auth")
 	}
 	err = setupLoginService(s, r)
 	if err != nil {
-		return errors.Wrap(err, "Failed to setup login service")
+		return nil, errors.Wrap(err, "Failed to setup login service")
 	}
 	err = setupApiService(s, r)
 	if err != nil {
-		return errors.Wrap(err, "Failed to setup api service")
+		return nil, errors.Wrap(err, "Failed to setup api service")
 	}
 
 	r.GET("/ping", func(c *gin.Context) {
@@ -116,6 +129,5 @@ func (s *server) run() error {
 
 	r.StaticFS("/static", http.FS(web.StaticContent))
 
-	s.logger.Info("Starting server", zap.String("bind_address", s.config.Server.ListenAddress))
-	return r.Run(s.config.Server.ListenAddress)
+	return r, nil
 }

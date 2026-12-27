@@ -153,6 +153,10 @@ func (f *Fetcher) reload() error {
 			zap.String("group", group.Name),
 		)
 	}
+	if err := validateTaskKinds(groupDeadlines); err != nil {
+		f.logger.Error("Inconsistent manual tasks", zap.Error(err))
+		return err
+	}
 	f.logger.Debug("Successfully fetched all deadlines")
 
 	prev := f.current.Swap(groupDeadlines)
@@ -160,6 +164,24 @@ func (f *Fetcher) reload() error {
 		f.logger.Info("Updated deadlines")
 	}
 
+	return nil
+}
+
+// Overrides are keyed by login and task, without a group. A group change
+// must not let a homework override turn into a teacher's grade.
+func validateTaskKinds(groups deadlinesMap) error {
+	manual := make(map[string]bool)
+	for _, d := range groups {
+		for _, assignment := range d.Assignments {
+			for _, task := range assignment.Tasks {
+				isManual := task.Kind == TaskKindManual
+				if prev, ok := manual[task.Task]; ok && prev != isManual {
+					return errors.Errorf("task %q is both manual and automatically graded across groups", task.Task)
+				}
+				manual[task.Task] = isManual
+			}
+		}
+	}
 	return nil
 }
 
@@ -172,14 +194,15 @@ func (f *Fetcher) GroupDeadlines(group string) *Deadlines {
 	return groupDeadlines[group]
 }
 
-func (f *Fetcher) AnyGroupHasTask(task string) bool {
+// Flag creation doesn't specify a group. Manual tasks cannot earn flags.
+func (f *Fetcher) CanCreateFlag(task string) bool {
 	cur := f.current.Load()
 	if cur == nil {
 		return false
 	}
 	groupDeadlines := cur.(deadlinesMap)
 	for _, deadlines := range groupDeadlines {
-		if deadlines.HasTask(task) {
+		if t := deadlines.FindTask(task); t != nil && t.Kind != TaskKindManual {
 			return true
 		}
 	}

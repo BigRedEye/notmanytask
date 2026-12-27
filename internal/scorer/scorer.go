@@ -323,10 +323,7 @@ func (s Scorer) calcUserScoresImpl(
 	overrides := parseOverrides(rawOverrides)
 
 	scores := &UserScores{
-		Groups:    make([]ScoredTaskGroup, 0),
-		Score:     0,
-		MaxScore:  0,
-		FinalMark: 0.0,
+		Groups: make([]ScoredTaskGroup, len(currentDeadlines.Assignments)),
 		User: User{
 			FirstName:     user.FirstName,
 			LastName:      user.LastName,
@@ -338,12 +335,8 @@ func (s Scorer) calcUserScoresImpl(
 		},
 	}
 
-	for _, group := range currentDeadlines.Assignments {
+	for idx, group := range currentDeadlines.Assignments {
 		tasks := make([]ScoredTask, len(group.Tasks))
-		totalScore := 0
-		maxTotalScore := 0
-
-		scoringGroup := currentDeadlines.GetScoringGroup(&group)
 		policy := currentDeadlines.GetScoringPolicy(&group)
 
 		for i, task := range group.Tasks {
@@ -351,12 +344,17 @@ func (s Scorer) calcUserScoresImpl(
 				Task:      task.Task,
 				ShortName: makeShortTaskName(task.Task),
 				Status:    TaskStatusAssigned,
-				Score:     0,
 				MaxScore:  task.Score,
-				TaskUrl:   s.projects.MakeTaskURL(task.Task),
 			}
-			maxTotalScore += tasks[i].MaxScore
+			override := overrides[overrideKey{login: *user.GitlabLogin, task: task.Task}]
+			if task.Kind == deadlines.TaskKindManual {
+				if err := tasks[i].scoreManual(task, override); err != nil {
+					return nil, err
+				}
+				continue
+			}
 
+			tasks[i].TaskUrl = s.projects.MakeTaskURL(task.Task)
 			flag, found := flagsMap[task.Task]
 			if found {
 				tasks[i].Status = TaskStatusSuccess
@@ -380,31 +378,22 @@ func (s Scorer) calcUserScoresImpl(
 				tasks[i].BranchUrl = s.projects.MakeBranchURL(user, pipeline)
 			}
 
-			override, found := overrides[overrideKey{login: *user.GitlabLogin, task: task.Task}]
-			if found {
-				tasks[i].Score = override.Score
+			if override != nil {
+				tasks[i].Score = float64(override.Score)
 				tasks[i].Status = ClassifyPipelineStatus(override.Status)
 				tasks[i].Overridden = true
 			}
-
-			totalScore += tasks[i].Score
 		}
 
-		scores.Groups = append(scores.Groups, ScoredTaskGroup{
+		scores.Groups[idx] = ScoredTaskGroup{
 			Title:       group.Title,
 			PrettyTitle: prettifyTitle(group.Title),
 			Deadline:    group.Deadline,
-			Score:       totalScore,
-			MaxScore:    maxTotalScore,
 			Tasks:       tasks,
-		})
-		scores.Score += totalScore
-		scores.MaxScore += maxTotalScore
-		if scoringGroup != nil && scoringGroup.MaxScore > 0 {
-			scores.FinalMark += scoringGroup.Weight * float64(totalScore) / float64(scoringGroup.MaxScore)
 		}
 	}
 
+	scores.calculateGrade(currentDeadlines)
 	return scores, nil
 }
 
@@ -438,7 +427,7 @@ func (s Scorer) scorePipeline(
 	task *deadlines.Task,
 	group *deadlines.TaskGroup,
 	pipeline *models.Pipeline,
-) int {
+) float64 {
 	if pipeline.Status != models.PipelineStatusSuccess {
 		return 0
 	}
@@ -463,7 +452,7 @@ func (s Scorer) scorePipeline(
 		}
 	}
 
-	return score
+	return float64(score)
 }
 
 ////////////////////////////////////////////////////////////////////////////////

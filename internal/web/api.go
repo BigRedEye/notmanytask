@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/bigredeye/notmanytask/api"
+	"github.com/bigredeye/notmanytask/internal/deadlines"
 	lf "github.com/bigredeye/notmanytask/internal/logfield"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -114,7 +115,7 @@ func (s apiService) createFlag(c *gin.Context) {
 		return
 	}
 
-	if !s.server.deadlines.AnyGroupHasTask(req.Task) {
+	if !s.server.deadlines.CanCreateFlag(req.Task) {
 		onError(http.StatusBadRequest, fmt.Errorf("unknown task %s", req.Task))
 		return
 	}
@@ -160,14 +161,19 @@ func (s apiService) override(c *gin.Context) {
 		zap.String("status", req.Status),
 	)
 
-	_, err := s.server.db.FindUserByGitlabLogin(req.Login)
+	user, err := s.server.db.FindUserByGitlabLogin(req.Login)
 	if err != nil {
 		s.log.Error("Failed to get user by login", lf.GitlabLogin(req.Login))
 		onError(http.StatusNotFound, fmt.Errorf("not found user"))
 		return
 	}
 
-	if !s.server.deadlines.AnyGroupHasTask(req.Task) {
+	d := s.server.deadlines.GroupDeadlines(user.GroupName)
+	if d == nil {
+		onError(http.StatusBadRequest, fmt.Errorf("unknown group %s", user.GroupName))
+		return
+	}
+	if task := d.FindTask(req.Task); task == nil || task.Kind == deadlines.TaskKindManual {
 		onError(http.StatusBadRequest, fmt.Errorf("unknown task %s", req.Task))
 		return
 	}

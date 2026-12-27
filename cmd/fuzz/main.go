@@ -226,7 +226,7 @@ func FetchSubmits(args *Args) (map[string]*models.User, error) {
 					log.Info("Skipping user",
 						zap.String("login", user.User.GitlabLogin),
 						zap.String("task_status", task.Status),
-						zap.Int("task_score", task.Score),
+						zap.Float64("task_score", task.Score),
 					)
 					continue
 				}

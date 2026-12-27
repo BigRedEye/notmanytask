@@ -25,7 +25,7 @@ func TestTaskKindScoring(t *testing.T) {
 		kind      deadlines.TaskKind
 		flags     []models.Flag
 		overrides []models.OverriddenScore
-		score     int
+		score     float64
 		status    TaskStatus
 	}{
 		{deadlines.TaskKindRegular, nil, nil, 1000, TaskStatusSuccess},
@@ -76,7 +76,7 @@ func TestScorePipelineNonSuccess(t *testing.T) {
 	} {
 		pipeline := &models.Pipeline{Status: status, StartedAt: deadline.Add(-time.Hour)}
 		if score := scorer.scorePipeline(policy, dl, user, task, group, pipeline); score != 0 {
-			t.Errorf("scorePipeline(status=%s) = %d, expected 0", status, score)
+			t.Errorf("scorePipeline(status=%s) = %g, expected 0", status, score)
 		}
 	}
 }

@@ -16,9 +16,10 @@ private/palindrome/solution/         reference solution: never exported
 testenv.docker                       builds the grader image from this repository
 ```
 
-A task is exported iff it is listed in one of the deadlines files. Adding a
-task to the deadlines is what releases it. Directories named `private` or
-`solution` are never exported, anywhere in the tree.
+Listing a regular or crashme task in any deadlines file releases its directory.
+[Manual tasks](grading.md) require no directory and do not trigger a directory
+export. The manifest's `export.include` rules still apply. Directories named
+`private` or `solution` are never exported, anywhere in the tree.
 
 Private tests and the reference solutions do not go to students at all: the
 grader image is built from the private repository (`COPY . /opt/shad`, then

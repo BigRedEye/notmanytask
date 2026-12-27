@@ -51,7 +51,11 @@ func dumpStandings(group string) error {
 			if mapping[task.Task] != idx {
 				panic("...")
 			}
-			fmt.Printf("\t%d", task.Score)
+			if task.Status == scorer.TaskStatusPending || (task.Status == scorer.TaskStatusAuto && user.GradePending()) {
+				fmt.Printf("\t%s", task.Status)
+			} else {
+				fmt.Printf("\t%g", task.Score)
+			}
 		})
 		fmt.Printf("\n")
 	}

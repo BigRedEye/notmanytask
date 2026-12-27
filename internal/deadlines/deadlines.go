@@ -2,6 +2,7 @@ package deadlines
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -95,6 +96,12 @@ func (d *Deadlines) BuildScoringGroups() error {
 	d.groups = make(map[string]*ScoringGroup)
 	for i := range d.Scoring.Groups {
 		group := &d.Scoring.Groups[i]
+		if math.IsNaN(group.Weight) || math.IsInf(group.Weight, 0) {
+			return fmt.Errorf("scoring group %q has invalid weight", group.Name)
+		}
+		if d.Scoring.MaxMark > 0 && d.groups[group.Name] != nil {
+			return fmt.Errorf("duplicate scoring group %q", group.Name)
+		}
 		d.groups[group.Name] = group
 	}
 
@@ -108,12 +115,17 @@ func (d *Deadlines) BuildScoringGroups() error {
 		if group == nil {
 			return fmt.Errorf("assignment %q refers to unknown scoring group %q", assignment.Title, assignment.Group)
 		}
-		if group.MaxScore == 0 {
-			totalScore := 0
-			for j := range d.Assignments[i].Tasks {
-				totalScore += d.Assignments[i].Tasks[j].Score
+		for j := range assignment.Tasks {
+			task := &assignment.Tasks[j]
+			if err := task.normalize(); err != nil {
+				return err
 			}
-			maxScores[group.Name] += totalScore
+			if task.Kind == TaskKindManual && d.Scoring.MaxMark <= 0 {
+				return fmt.Errorf("manual task %q requires a positive scoring.maxMark", task.Task)
+			}
+			if group.MaxScore == 0 {
+				maxScores[group.Name] += task.Score
+			}
 		}
 	}
 
@@ -121,7 +133,7 @@ func (d *Deadlines) BuildScoringGroups() error {
 		d.groups[k].MaxScore = v
 	}
 
-	return nil
+	return d.validateMark()
 }
 
 func (d *Deadlines) GetScoringGroup(group *TaskGroup) *ScoringGroup {
@@ -150,13 +162,13 @@ func (d *Deadlines) GetScoringPolicy(group *TaskGroup) ScoringPolicy {
 	return policy
 }
 
-func (d *Deadlines) HasTask(name string) bool {
+func (d *Deadlines) FindTask(name string) *Task {
 	for _, assignment := range d.Assignments {
-		for _, task := range assignment.Tasks {
-			if task.Task == name {
-				return true
+		for i := range assignment.Tasks {
+			if assignment.Tasks[i].Task == name {
+				return &assignment.Tasks[i]
 			}
 		}
 	}
-	return false
+	return nil
 }

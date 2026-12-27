@@ -11,6 +11,10 @@ const (
 	TaskStatusFailed   = "failed"
 	TaskStatusChecking = "checking"
 	TaskStatusSuccess  = "success"
+	// Teacher records and automatic credit for manual tasks.
+	TaskStatusScored  = "scored"
+	TaskStatusPending = "pending"
+	TaskStatusAuto    = "auto"
 
 	// Merge request workflow only. The status is derived from the merge
 	// request that represents the task (see mergeRequestBetter: the highest
@@ -63,7 +67,7 @@ type ScoredTask struct {
 	ShortName string
 
 	Status     TaskStatus
-	Score      int
+	Score      float64
 	MaxScore   int
 	Overridden bool
 	// Message is a short human-readable status detail (merge request workflow)
@@ -82,7 +86,7 @@ type ScoredTaskGroup struct {
 	Deadline    deadlines.Date
 	Tasks       []ScoredTask
 
-	Score    int
+	Score    float64
 	MaxScore int
 }
 
@@ -102,11 +106,11 @@ func (u User) FullName() string {
 
 type UserScores struct {
 	Groups    []ScoredTaskGroup
-	Score     int
+	Score     float64
 	MaxScore  int
 	FinalMark float64
-
-	User User
+	User      User
+	Breakdown *GradeBreakdown `json:",omitempty"`
 }
 
 type Standings struct {

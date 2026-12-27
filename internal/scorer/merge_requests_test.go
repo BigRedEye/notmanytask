@@ -125,7 +125,7 @@ func TestMergeRequestMerged(t *testing.T) {
 	cases := []struct {
 		name   string
 		mr     models.MergeRequest
-		score  int
+		score  float64
 		review bool
 	}{
 		{"in time by robot", merged(1, testDeadline.Add(-time.Hour), testRobot), 1000, false},

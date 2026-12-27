@@ -145,13 +145,15 @@
             </div>
             {{ end }}
             <div class="">
+                {{ $maxMark := .Standings.Deadlines.Scoring.MaxMark }}
+                {{ $showMarks := or $maxMark .GroupConfig.ShowMarks }}
                 <table class="table table-hover">
                     <thead>
                         <tr>
                             <th scope="col" class="num sticky-header sticky-col first-col corner">#</th>
                             <th scope="col" class="name sticky-header sticky-col second-col corner">Student</th>
                             {{ if $.GroupConfig.Subgroups }}<th scope="col" class="sticky-header">Group</th>{{ end }}
-                            {{ if $.GroupConfig.ShowMarks }}<th scope="col" class="sticky-header">Mark</th>{{ end }}
+                            {{ if $showMarks }}<th scope="col" class="sticky-header">Mark</th>{{ end }}
                             <th scope="col" class="sticky-header">Score</th>
                             {{ range .Standings.Deadlines.Assignments }}
                                 {{ range .Tasks }}
@@ -166,11 +168,17 @@
                                 <th scope="row" class="num sticky-col first-col">0</th>
                                 <th scope="row" class="name sticky-col second-col">Chuck Norris</th>
                                 {{ if $.GroupConfig.Subgroups }}<td></td>{{ end }}
-                                {{ if $.GroupConfig.ShowMarks }}<td>13.37</td>{{ end }}
+                                {{ if $showMarks }}<td>{{ if $maxMark }}{{ $maxMark }}{{ else }}13.37{{ end }}</td>{{ end }}
                                 <td>{{ .MaxScore }}</td>
                                 {{ range .Groups }}
                                     {{ range .Tasks }}
-                                        <td class="task table-success"><a href="/private/solutions/{{ .Task }}" class="text-decoration-none text-dark">{{ .MaxScore }}</a></td>
+                                        <td class="task table-success">
+                                            {{ if .TaskUrl }}
+                                                <a href="/private/solutions/{{ .Task }}" class="text-decoration-none text-dark">{{ .MaxScore }}</a>
+                                            {{ else }}
+                                                {{ .MaxScore }}
+                                            {{ end }}
+                                        </td>
                                     {{ end }}
                                 {{ end }}
                             </tr>
@@ -182,11 +190,22 @@
                                 {{ if $.GroupConfig.Subgroups }}
                                     <td><a href="{{ $.GroupLink }}/{{ $user.User.Subgroup }}" class="text-decoration-none text-dark">{{ $user.User.Subgroup }}</a></td>
                                 {{ end }}
-                                {{ if $.GroupConfig.ShowMarks }}<td>{{printf "%.3f" $user.FinalMark}}</td>{{ end }}
-                                <td>{{ $user.Score }}</td>
+                                {{ if $showMarks }}
+                                    <td>{{ if $maxMark }}{{ $user.FinalMark }}{{ else }}{{ printf "%.3f" $user.FinalMark }}{{ end }}</td>
+                                {{ end }}
+                                <td>{{ formatScore $user.Score }}</td>
                                 {{ range $user.Groups }}
                                     {{ range .Tasks }}
-                                        {{ if eq .Status "success"}}
+                                        {{ if eq .Status "auto" }}
+                                            <td class="task table-info" title="Automatic mark">
+                                                {{ if not $user.GradePending }}{{ formatScore .Score }}{{ end }}
+                                                <small>auto</small>
+                                            </td>
+                                            {{ continue }}
+                                        {{ else if eq .Status "pending" }}
+                                            <td class="table-warning" title="Awaiting grade">pending</td>
+                                            {{ continue }}
+                                        {{ else if eq .Status "success" "scored" }}
                                             <td class="task table-success"
                                         {{ else if eq .Status "failed"}}
                                             <td class="task table-danger"

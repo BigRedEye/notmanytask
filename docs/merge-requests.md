@@ -46,9 +46,12 @@ when any request of the task has notes or was merged by a person.
 
 ## Task kinds
 
-In both deadlines formats, tasks default to `kind: regular`. A submitted
-flag takes precedence over a pipeline or merge request. For `kind: crashme`,
+In both deadlines formats, tasks default to `kind: regular`. For regular
+tasks a flag takes precedence over a pipeline or merge request. For `kind: crashme`,
 only a flag earns credit. A score override takes precedence in both cases.
 
 Existing files may use `crashme: true` for `kind: crashme` or `crashme: false`
 for `kind: regular`. Specify only one of `kind` and `crashme` per task.
+
+In v2, [manual tasks](grading.md) use teacher records and require
+`scoring.maxMark`. Only these tasks support `default: pending` or `default: auto`.

@@ -27,6 +27,7 @@ type Scoring struct {
 	Policies      []ScoringPolicySpec
 	Groups        []ScoringGroup
 	DefaultGroup  string  `yaml:"defaultGroup"`
+	MaxMark       int     `yaml:"maxMark" json:",omitempty"`
 	FinalDeadline *Date   `yaml:"finalDeadline"`
 	RetakePenalty float64 `yaml:"retakePenalty"`
 }

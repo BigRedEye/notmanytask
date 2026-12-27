@@ -308,8 +308,10 @@ func (db *DataBase) CreateFlag(task string) (*models.Flag, error) {
 	return flag, nil
 }
 
-func (db *DataBase) SubmitFlag(id, gitlabLogin string) error {
-	result := db.Model(&models.Flag{}).Where("id = ? AND gitlab_login IS NULL", id).Update("gitlab_login", gitlabLogin)
+func (db *DataBase) SubmitFlag(id, gitlabLogin string, tasks []string) error {
+	result := db.Model(&models.Flag{}).
+		Where("id = ? AND gitlab_login IS NULL AND task IN ?", id, tasks).
+		Update("gitlab_login", gitlabLogin)
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 		return fmt.Errorf("unknown flag")
 	}

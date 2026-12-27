@@ -153,6 +153,28 @@ func TestRenderRefusesLeaks(t *testing.T) {
 	}
 }
 
+func TestRenderSkipsManualTasks(t *testing.T) {
+	source := makeSource(t)
+	body := strings.Replace(testDeadlines, "scoring:", "scoring:\n  maxMark: 10", 1)
+	write(t, source, "deadlines/ami.yml", body+`
+  - {task: exam/first, score: 10, kind: manual}
+  - {task: exam/second, score: 10, kind: manual, default: auto}
+`)
+	// The first task has no directory, the second has staff materials.
+	write(t, source, "tasks/exam/second/questions.txt", "Private_questions")
+	out := t.TempDir()
+	summary, err := Render(source, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(summary.Tasks, ",") != "intro/aplusb,palindrome" {
+		t.Fatalf("unexpected public tasks: %v", summary.Tasks)
+	}
+	if _, err := os.Stat(filepath.Join(out, "tasks", "exam")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected manual task directory, stat error: %v", err)
+	}
+}
+
 func TestRenderMissingTask(t *testing.T) {
 	source := makeSource(t)
 	if err := os.RemoveAll(filepath.Join(source, "tasks", "palindrome")); err != nil {
