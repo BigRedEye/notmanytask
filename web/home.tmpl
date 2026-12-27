@@ -138,16 +138,19 @@
                                 {{ if .TaskUrl }}<a href="{{ .TaskUrl }}" class="text-decoration-none text-dark">{{ end }}
                                     <div class="card h-100 task task-{{ .Status }} shadow-hover">
                                         <div class="card-body">
-                                            <h3 class="card-title text-nowrap text-dark">{{ .ShortName }}</h3>
+                                            {{ $auto := eq .Status "auto" }}
+                                            <h3 class="card-title text-nowrap text-dark{{ if $auto }} d-flex justify-content-center align-items-center gap-2{{ end }}">
+                                                {{ .ShortName }}
+                                                {{ if $auto }}<span class="badge rounded-pill bg-light text-dark fs-6 py-1">auto</span>{{ end }}
+                                            </h3>
                                             {{ if .PipelineUrl }}
                                                 <a href="{{ .PipelineUrl }}" class="text-decoration-none">
                                             {{ end }}
                                                 <p class="card-text fs-1 text-decoration-none text-dark">
                                                     {{ if eq .Status "pending" }}
                                                         pending
-                                                    {{ else if eq .Status "auto" }}
+                                                    {{ else if $auto }}
                                                         {{ if not $.Scores.GradePending }}{{ formatScore .Score }} / {{ .MaxScore }}{{ end }}
-                                                        <small>auto</small>
                                                     {{ else }}
                                                         {{ .Score }} / {{ .MaxScore }}
                                                     {{ end }}

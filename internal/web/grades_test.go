@@ -180,9 +180,15 @@ func TestManualGradeStandings(t *testing.T) {
 			}
 		}
 		home := request("GET", "/", "", 200)
+		_, second, found := strings.Cut(home, "exam_second")
 		if !strings.Contains(home, fmt.Sprintf("Final mark: %g / 10", want)) ||
-			!strings.Contains(home, "exam_second") || strings.Contains(home, "0001") {
+			!found || strings.Contains(home, "0001") {
 			t.Fatalf("incorrect grade or exam date on Tasks: %s", home)
+		}
+		title, rest, _ := strings.Cut(second, "</h3>")
+		score, _, _ := strings.Cut(rest, "</p>")
+		if strings.Contains(title, "auto") != (status == scorer.TaskStatusAuto) || strings.Contains(score, "auto") {
+			t.Fatalf("unexpected auto label for %s: title %q, score %q", status, title, score)
 		}
 	}
 	check(7, scorer.TaskStatusAuto, 7)
