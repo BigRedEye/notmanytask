@@ -367,7 +367,7 @@ func (s Scorer) calcUserScoresImpl(
 					StartedAt: flag.CreatedAt,
 					Status:    models.PipelineStatusSuccess,
 				})
-			} else if task.Crashme {
+			} else if task.Kind == deadlines.TaskKindCrashme {
 				// Only flags count
 			} else if mergeRequestsP != nil {
 				if mergeRequest, found := mergeRequestsMap[task.Task]; found {

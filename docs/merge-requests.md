@@ -40,8 +40,15 @@ green merged request of the task wins, so a later merge never lowers a score.
 | closed | `review_pending` | 0 |
 | no merge request | `assigned` | 0 |
 
-The status comes from the request that represents the task: the highest row
-above among the task's requests; among merged ones, a creditable request with
-the earliest pipeline. Flags (crashme) and overrides apply on top, as in the
-pipeline workflow. A review mark is shown when any request of the task has
-notes or was merged by a person rather than the robot.
+The highest applicable row in the table determines the status. Among merged
+requests, the earliest successful pipeline counts. A review mark is shown
+when any request of the task has notes or was merged by a person.
+
+## Task kinds
+
+In both deadlines formats, tasks default to `kind: regular`. A submitted
+flag takes precedence over a pipeline or merge request. For `kind: crashme`,
+only a flag earns credit. A score override takes precedence in both cases.
+
+Existing files may use `crashme: true` for `kind: crashme` or `crashme: false`
+for `kind: regular`. Specify only one of `kind` and `crashme` per task.

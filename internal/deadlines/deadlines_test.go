@@ -54,18 +54,23 @@ func TestDeadlinesParsingV1(t *testing.T) {
 		Tasks: []Task{{
 			Task:  "intro/aplusb",
 			Score: 0,
+			Kind:  TaskKindRegular,
 		}, {
 			Task:  "intro/deadlock",
 			Score: 100,
+			Kind:  TaskKindRegular,
 		}, {
 			Task:  "intro/dining",
 			Score: 100,
+			Kind:  TaskKindRegular,
 		}, {
 			Task:  "intro/jump",
 			Score: 100,
+			Kind:  TaskKindRegular,
 		}, {
 			Task:  "intro/guarded",
 			Score: 100,
+			Kind:  TaskKindRegular,
 		}},
 	}, {
 		Title:    "Multi-Threaded Fibers - Intro",
@@ -74,6 +79,7 @@ func TestDeadlinesParsingV1(t *testing.T) {
 		Tasks: []Task{{
 			Task:  "fibers/coroutine",
 			Score: 500,
+			Kind:  TaskKindRegular,
 		}},
 	}, {
 		Title:    "Lock-free",
@@ -82,17 +88,16 @@ func TestDeadlinesParsingV1(t *testing.T) {
 		Tasks: []Task{{
 			Task:  "lockfree/stack",
 			Score: 300,
+			Kind:  TaskKindRegular,
 		}, {
 			Task:  "lockfree/shared_ptr",
 			Score: 300,
+			Kind:  TaskKindRegular,
 		}},
 	}}
 
-	fmt.Printf("%+v\n%+v\n", deadlines.Assignments, expected)
-
-	eq := cmp.Equal(deadlines.Assignments, expected)
-	if !eq {
-		t.Fatal("Not equal")
+	if diff := cmp.Diff(expected, deadlines.Assignments); diff != "" {
+		t.Fatalf("assignments (-want +got):\n%s", diff)
 	}
 }
 

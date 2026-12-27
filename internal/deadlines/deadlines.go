@@ -68,12 +68,6 @@ func (t Date) MarshalJSON() ([]byte, error) {
 	return res, nil
 }
 
-type Task struct {
-	Task    string
-	Score   int
-	Crashme bool
-}
-
 type TaskGroup struct {
 	Title string
 	Group string
