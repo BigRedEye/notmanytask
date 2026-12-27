@@ -43,7 +43,7 @@ func TestInvalidManualDeadlines(t *testing.T) {
 		{"score: 30", "score: 30, default: auto", "homework"},
 		{"score: 30", "score: 30, kind: crashme, default: pending", "homework"},
 		{"default: auto", "default: average", "second"},
-		{"default: auto", "default: ''", "second"},
+		{"default: auto", "default: ''", "empty task default"},
 		{"first, kind: manual, score: 10", "first, kind: manual, score: 0", "first"},
 		{"task: first", "task: homework", "duplicate"},
 		{"task: second", "task: first", "duplicate"},

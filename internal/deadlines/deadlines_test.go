@@ -342,7 +342,7 @@ assignments:
   tasks:
     - task: bad-hash
       score: 100
-      crashme: true
+      kind: crashme
     - task: solve_or_die
       score: 100
     - task: brainfuck
@@ -426,6 +426,18 @@ scoring:
   defaultGroup: default
 `
 	cases := map[string]string{
+		"unknown policy field": `scoring:
+  policies: [{name: week, kind: linear, requireReview: false, spec: {after: 1h}}]
+`,
+		"unknown field in policy spec": `scoring:
+  policies: [{name: week, kind: linear, spec: {after: 1h, multipler: 0}}]
+`,
+		"missing policy spec": `scoring:
+  policies: [{name: week, kind: linear}]
+`,
+		"null policy spec": `scoring:
+  policies: [{name: week, kind: linear, spec: null}]
+`,
 		"group instead of title": scoring + `
 assignments:
 - group: 01-numbers

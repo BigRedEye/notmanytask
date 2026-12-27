@@ -1,9 +1,6 @@
 package deadlines
 
-import (
-	"encoding/json"
-	"fmt"
-)
+import "fmt"
 
 type TaskKind string
 
@@ -24,40 +21,24 @@ type Task struct {
 	Task    string
 	Score   int
 	Kind    TaskKind
-	Default TaskDefault `yaml:",omitempty"`
+	Default TaskDefault `yaml:",omitempty" json:",omitempty"`
 }
 
-// Keep the legacy crashme field at the decoding boundary. A pointer
-// distinguishes an explicit false from an omitted field.
-type taskSpec struct {
-	Task    string
-	Score   int
-	Kind    *TaskKind    `json:",omitempty"`
-	Crashme *bool        `json:",omitempty"`
-	Default *TaskDefault `json:",omitempty"`
+// Omitted fields get defaults in normalize. An explicit empty string is invalid.
+func (k *TaskKind) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		return fmt.Errorf("empty task kind")
+	}
+	*k = TaskKind(text)
+	return nil
 }
 
-func (t *Task) fromSpec(spec taskSpec) error {
-	kind := TaskKindRegular
-	switch {
-	case spec.Kind != nil && spec.Crashme != nil:
-		return fmt.Errorf("task %q: cannot specify both kind and crashme", spec.Task)
-	case spec.Kind != nil:
-		kind = *spec.Kind
-		if kind == "" {
-			return fmt.Errorf("task %q: empty kind", spec.Task)
-		}
-	case spec.Crashme != nil && *spec.Crashme:
-		kind = TaskKindCrashme
+func (d *TaskDefault) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		return fmt.Errorf("empty task default")
 	}
-	*t = Task{Task: spec.Task, Score: spec.Score, Kind: kind}
-	if spec.Default != nil {
-		t.Default = *spec.Default
-		if t.Default == "" {
-			return fmt.Errorf("task %q: empty default", t.Task)
-		}
-	}
-	return t.normalize()
+	*d = TaskDefault(text)
+	return nil
 }
 
 func (t *Task) normalize() error {
@@ -83,29 +64,4 @@ func (t *Task) normalize() error {
 		return fmt.Errorf("task %q: unknown kind %q", t.Task, t.Kind)
 	}
 	return nil
-}
-
-func (t *Task) UnmarshalYAML(unmarshal func(any) error) error {
-	var spec taskSpec
-	if err := unmarshal(&spec); err != nil {
-		return err
-	}
-	return t.fromSpec(spec)
-}
-
-// The standings API keeps the original boolean for existing task kinds.
-func (t Task) MarshalJSON() ([]byte, error) {
-	if t.Kind == TaskKindManual {
-		return json.Marshal(taskSpec{Task: t.Task, Score: t.Score, Kind: &t.Kind, Default: &t.Default})
-	}
-	crashme := t.Kind == TaskKindCrashme
-	return json.Marshal(taskSpec{Task: t.Task, Score: t.Score, Crashme: &crashme})
-}
-
-func (t *Task) UnmarshalJSON(data []byte) error {
-	var spec taskSpec
-	if err := json.Unmarshal(data, &spec); err != nil {
-		return err
-	}
-	return t.fromSpec(spec)
 }

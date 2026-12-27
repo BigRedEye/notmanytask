@@ -47,11 +47,22 @@ when any request of the task has notes or was merged by a person.
 ## Task kinds
 
 In both deadlines formats, tasks default to `kind: regular`. For regular
-tasks a flag takes precedence over a pipeline or merge request. For `kind: crashme`,
-only a flag earns credit. A score override takes precedence in both cases.
-
-Existing files may use `crashme: true` for `kind: crashme` or `crashme: false`
-for `kind: regular`. Specify only one of `kind` and `crashme` per task.
+tasks a flag takes precedence over a pipeline or merge request. For
+`kind: crashme`, only a flag earns credit. A score override takes precedence
+in both cases.
 
 In v2, [manual tasks](grading.md) use teacher records and require
 `scoring.maxMark`. Only these tasks support `default: pending` or `default: auto`.
+
+### Upgrading existing courses
+
+The server and `nmt render` reject unknown and duplicate YAML keys in both
+v1 and v2. Replace `crashme: true` with `kind: crashme` and remove
+`crashme: false`. In the standings API, task definitions now expose the
+string `Kind` (`regular` or `crashme`) in place of the boolean `Crashme`.
+
+For a live course, first deploy a server that accepts both spellings.
+Validate the new deadlines with the strict CLI, publish them and check
+that flag-only tasks still require flags. Then deploy the strict server.
+Use the same intermediate version for rollback. Older servers that only
+recognize `crashme: true` silently treat `kind: crashme` as regular.

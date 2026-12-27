@@ -82,17 +82,17 @@ func (n *yamlNode) UnmarshalYAML(unmarshal func(interface{}) error) error {
 }
 
 func (s *ScoringPolicySpec) UnmarshalYAML(unmarshal func(interface{}) error) error {
-	type S ScoringPolicySpec
-	type T struct {
-		S    `yaml:",inline"`
-		Spec yamlNode `yaml:"spec"`
+	type Fields ScoringPolicySpec
+	type scoringPolicy struct {
+		Fields `yaml:",inline"`
+		Spec   yamlNode `yaml:"spec"`
 	}
 
-	obj := &T{}
+	obj := &scoringPolicy{}
 	if err := unmarshal(obj); err != nil {
 		return err
 	}
-	*s = ScoringPolicySpec(obj.S)
+	*s = ScoringPolicySpec(obj.Fields)
 
 	switch s.Kind {
 	case "exp":
@@ -101,6 +101,9 @@ func (s *ScoringPolicySpec) UnmarshalYAML(unmarshal func(interface{}) error) err
 		s.Policy = new(LinearScore)
 	default:
 		return fmt.Errorf("unknown policy %s", s.Kind)
+	}
+	if obj.Spec.unmarshal == nil {
+		return fmt.Errorf("scoring policy %q is missing spec", s.Name)
 	}
 	return obj.Spec.unmarshal(s.Policy)
 }

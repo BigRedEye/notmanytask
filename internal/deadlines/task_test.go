@@ -20,9 +20,7 @@ assignments:
 	}{
 		{"", TaskKindRegular},
 		{", kind: regular", TaskKindRegular},
-		{", crashme: false", TaskKindRegular},
 		{", kind: crashme", TaskKindCrashme},
-		{", crashme: true", TaskKindCrashme},
 	}
 	for format, prefix := range map[string]string{"v1": "", "v2": scoring} {
 		for _, tc := range cases {
@@ -35,16 +33,18 @@ assignments:
 				t.Errorf("%s %q: got %+v, want %+v", format, tc.fields, got, want)
 			}
 		}
-		for _, fields := range []string{
-			", kind: unknown",
-			", kind: ''",
-			", kind: crashme, crashme: true",
-			", crashme: false, kind: regular",
-			", kind: regular, crashme: true",
+		for _, tc := range []struct{ fields, message string }{
+			{", kind: unknown", "intro/gcd"},
+			{", kind: ''", "empty task kind"},
+			{", crashme: true", "field crashme"},
+			{", crashme: false", "field crashme"},
+			{", kind: regular, crashme: true", "field crashme"},
+			{", knid: crashme", "field knid"},
+			{", kind: regular, kind: crashme", "already set"},
 		} {
-			_, err := Parse([]byte(prefix+fmt.Sprintf(assignment, fields)), format)
-			if err == nil || !strings.Contains(err.Error(), "intro/gcd") {
-				t.Errorf("%s %q: expected an error naming the task, got %v", format, fields, err)
+			_, err := Parse([]byte(prefix+fmt.Sprintf(assignment, tc.fields)), format)
+			if err == nil || !strings.Contains(err.Error(), tc.message) {
+				t.Errorf("%s %q: expected error containing %q, got %v", format, tc.fields, tc.message, err)
 			}
 		}
 	}
@@ -53,7 +53,7 @@ assignments:
 func TestStandingsTaskJSON(t *testing.T) {
 	for _, kind := range []TaskKind{TaskKindRegular, TaskKindCrashme} {
 		task := Task{Task: "intro/gcd", Score: 100, Kind: kind}
-		want := fmt.Sprintf(`{"Task":"intro/gcd","Score":100,"Crashme":%t}`, kind == TaskKindCrashme)
+		want := fmt.Sprintf(`{"Task":"intro/gcd","Score":100,"Kind":%q}`, kind)
 		data, err := json.Marshal(task)
 		if err != nil || string(data) != want {
 			t.Fatalf("standings task: got %s, err %v, want %s", data, err, want)
