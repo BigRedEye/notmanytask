@@ -367,13 +367,13 @@ func (db *DataBase) AddOverride(gitlabLogin, task string, score int, status mode
 	}
 	return db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "gitlab_login"}, {Name: "task"}},
-		DoUpdates: clause.AssignmentColumns([]string{"score", "status"}),
+		DoUpdates: clause.AssignmentColumns([]string{"score", "status", "deleted_at"}),
 	}).Create(overridenScore).Error
 }
 
 func (db *DataBase) RemoveOverride(gitlabLogin, task string) error {
 	return db.
 		Where("gitlab_login = ? AND task = ?", gitlabLogin, task).
-		Delete(models.OverriddenScore{}).
+		Delete(&models.OverriddenScore{}).
 		Error
 }
