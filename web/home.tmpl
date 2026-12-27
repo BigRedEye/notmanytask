@@ -116,6 +116,37 @@
                     <h2>Final mark: {{ $.Scores.FinalMark }} / {{ .MaxMark }}
                         {{ if $.Scores.GradePending }}<small class="text-muted">pending</small>{{ end }}
                     </h2>
+                    <div class="table-responsive border rounded">
+                        <table class="table table-borderless table-hover text-end align-middle mb-0">
+                            <thead class="bg-light text-muted small">
+                                <tr>
+                                    <th class="text-start">Item</th>
+                                    <th class="col-sm-3">Score</th>
+                                    <th class="col-sm-2">Weight</th>
+                                    <th class="col-sm-3">Contribution</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{ range .Items }}
+                                    <tr>
+                                        <th scope="row" class="text-start fw-normal">
+                                            <span class="text-capitalize">{{ .Group }}{{ with .Task }} · {{ prettifyTaskName . }}{{ end }}</span>
+                                            {{ if eq .Status "auto" }}<span class="badge rounded-pill bg-primary">auto</span>{{ end }}
+                                        </th>
+                                        <td>{{ if .Score }}{{ formatScore .Score }} / {{ .MaxScore }}{{ else }}pending{{ end }}</td>
+                                        <td>{{ formatScore .Weight }}</td>
+                                        <td>{{ formatMark .Contribution }}</td>
+                                    </tr>
+                                {{ end }}
+                            </tbody>
+                            <tfoot class="border-top">
+                                <tr>
+                                    <th colspan="3" class="text-start">Before rounding</th>
+                                    <th>{{ formatMark .Accumulated }}</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 </div>
             {{ end }}
             {{ range .Scores.Groups }}

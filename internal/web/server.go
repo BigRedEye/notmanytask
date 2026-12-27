@@ -84,6 +84,12 @@ func (s *server) router() (*gin.Engine, error) {
 		"formatScore": func(score float64) string {
 			return strings.TrimSuffix(fmt.Sprintf("%.2f", score), ".00")
 		},
+		"formatMark": func(mark *float64) string {
+			if mark == nil {
+				return "—"
+			}
+			return fmt.Sprintf("%.3f", *mark)
+		},
 	}
 	tmpl, err := buildHTMLTemplates(funcs)
 	if err != nil {

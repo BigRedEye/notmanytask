@@ -139,7 +139,7 @@ func TestManualGradeStandings(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	check := func(want float64, status string, points float64) {
+	check := func(want float64, status string, points float64, contribution, raw string) {
 		t.Helper()
 		s.cache.Clear()
 		var result api.StandingsResponse
@@ -180,7 +180,15 @@ func TestManualGradeStandings(t *testing.T) {
 			}
 		}
 		home := request("GET", "/", "", 200)
-		_, second, found := strings.Cut(home, "exam_second")
+		breakdown, cards, _ := strings.Cut(home, "</table>")
+		_, exam, _ := strings.Cut(breakdown, "exam_second")
+		exam, _, _ = strings.Cut(exam, "</tr>")
+		if !strings.Contains(breakdown, "homework") || !strings.Contains(exam, "<td>"+contribution+"</td>") ||
+			strings.Contains(exam, ">auto<") != (status == scorer.TaskStatusAuto) ||
+			!strings.Contains(breakdown, "<th>"+raw+"</th>") {
+			t.Fatalf("wrong grade breakdown for %s: %s", status, breakdown)
+		}
+		_, second, found := strings.Cut(cards, "exam_second")
 		if !strings.Contains(home, fmt.Sprintf("Final mark: %g / 10", want)) ||
 			!found || strings.Contains(home, "0001") {
 			t.Fatalf("incorrect grade or exam date on Tasks: %s", home)
@@ -191,17 +199,17 @@ func TestManualGradeStandings(t *testing.T) {
 			t.Fatalf("unexpected auto label for %s: title %q, score %q", status, title, score)
 		}
 	}
-	check(7, scorer.TaskStatusAuto, 7)
+	check(7, scorer.TaskStatusAuto, 7, "2.100", "7.000")
 	set("alice", "exam_second", 0, models.PipelineStatusPending)
-	check(0, scorer.TaskStatusPending, 0)
+	check(0, scorer.TaskStatusPending, 0, "—", "—")
 	set("alice", "exam_second", 10, models.PipelineStatusSuccess)
-	check(8, scorer.TaskStatusScored, 10)
+	check(8, scorer.TaskStatusScored, 10, "3.000", "7.900")
 	set("alice", "exam_second", 0, models.PipelineStatusSuccess)
-	check(5, scorer.TaskStatusScored, 0)
+	check(5, scorer.TaskStatusScored, 0, "0.000", "4.900")
 	if err := s.db.RemoveOverride("alice", "exam_second"); err != nil {
 		t.Fatal(err)
 	}
-	check(7, scorer.TaskStatusAuto, 7)
+	check(7, scorer.TaskStatusAuto, 7, "2.100", "7.000")
 
 	request("POST", "/api/override", "login=alice&task=exam_second&score=3&status=success", 400)
 	request("POST", "/api/flag", "token=grader&task=exam_second", 400)
@@ -215,7 +223,7 @@ func TestManualGradeStandings(t *testing.T) {
 	if flags, err := s.db.ListUserFlags("alice"); err != nil || len(flags) != 0 {
 		t.Fatalf("unexpected accepted flags: %v, %v", flags, err)
 	}
-	check(7, scorer.TaskStatusAuto, 7)
+	check(7, scorer.TaskStatusAuto, 7, "2.100", "7.000")
 
 	// Legacy writes to homework still work, and changing homework recomputes the auto.
 	body := request("POST", "/api/flag", "token=grader&task=exercise", 200)
@@ -228,7 +236,7 @@ func TestManualGradeStandings(t *testing.T) {
 		t.Fatalf("expected homework flag: %v, %v", flags, err)
 	}
 	request("POST", "/api/override", "login=alice&task=exercise&score=40&status=success", 200)
-	check(5, scorer.TaskStatusAuto, 37.0/7)
+	check(5, scorer.TaskStatusAuto, 37.0/7, "1.586", "5.286")
 
 	// A stale out-of-range record must fail consistently, without caching a partial table.
 	set("alice", "exam_second", 11, models.PipelineStatusSuccess)

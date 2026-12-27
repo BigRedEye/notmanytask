@@ -50,7 +50,9 @@ func (t *ScoredTask) scoreManual(task deadlines.Task, record *models.OverriddenS
 // calculateGrade runs after scoring submissions and teacher records, before
 // any display reordering. All inputs except automatic scores are integral.
 func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
-	homework := make(map[*deadlines.ScoringGroup]int)
+	type subtotal struct{ points, maxScore int }
+	homework := make(map[*deadlines.ScoringGroup]subtotal)
+	manualMax := make(map[*deadlines.ScoringGroup]int)
 	var known, autoWeight big.Rat
 	var pending bool
 	grade := GradeBreakdown{MaxMark: d.Scoring.MaxMark}
@@ -63,10 +65,14 @@ func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 		for j, task := range assignment.Tasks {
 			t := &s.Groups[i].Tasks[j]
 			if task.Kind != deadlines.TaskKindManual {
-				homework[g] += int(t.Score)
+				hw := homework[g]
+				hw.points += int(t.Score)
+				hw.maxScore += t.MaxScore
+				homework[g] = hw
 				continue
 			}
 
+			manualMax[g] += t.MaxScore
 			weight := g.Contribution(t.MaxScore)
 			item := GradeItem{Group: g.Name, Task: t.Task, Status: t.Status, MaxScore: t.MaxScore, Score: &t.Score}
 			item.Weight, _ = weight.Float64()
@@ -85,9 +91,19 @@ func (s *UserScores) calculateGrade(d *deadlines.Deadlines) {
 
 	for i := range d.Scoring.Groups {
 		g := &d.Scoring.Groups[i]
-		if points, ok := homework[g]; ok {
-			score := float64(points)
+		if hw, ok := homework[g]; ok {
+			score := float64(hw.points)
 			item := GradeItem{Group: g.Name, Status: TaskStatusScored, Score: &score, MaxScore: g.MaxScore, Weight: g.Weight}
+			if manualMax[g] > 0 {
+				// Manual tasks already have their own rows. Show homework
+				// against the remaining points on the group's scale.
+				item.MaxScore -= manualMax[g]
+				if item.MaxScore <= 0 {
+					// All homework in this group is extra credit.
+					item.MaxScore = hw.maxScore
+				}
+				item.Weight, _ = g.Contribution(item.MaxScore).Float64()
+			}
 			item.addContribution(g, &known)
 			grade.Items = append(grade.Items, item)
 		}

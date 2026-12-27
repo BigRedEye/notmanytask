@@ -102,6 +102,9 @@ func TestAdvancedCourseGrade(t *testing.T) {
 			if s.FinalMark != tc.mark {
 				t.Errorf("FinalMark = %g, want %g", s.FinalMark, tc.mark)
 			}
+			if b.Items[0].Weight != 3 || b.Items[1].Weight != 3 || b.Items[3].MaxScore != 3000 || b.Items[3].Weight != 3 {
+				t.Fatalf("wrong colloquium weights or project scale: %+v", b.Items)
+			}
 			exams := s.Groups[4]
 			k1, k2 := exams.Tasks[0], exams.Tasks[1]
 			if k2.Status != tc.status || k1.TaskUrl != "" || k2.TaskUrl != "" || k1.PipelineUrl != "" {
@@ -189,9 +192,33 @@ assignments:
 		if s.Breakdown.AutoWeight != 5 || s.Breakdown.Known != float64(points)/10 || s.FinalMark != float64(points)/5 {
 			t.Fatalf("unexpected grade: %+v", s)
 		}
+		items := s.Breakdown.Items
+		if len(items) != 3 || items[0].Weight != 2 || items[1].Weight != 3 || items[2].Weight != 5 || items[2].MaxScore != 50 {
+			t.Fatalf("wrong weights in mixed group: %+v", items)
+		}
+		wantValue(t, items[2].Score, float64(points))
+		wantValue(t, items[2].Contribution, float64(points)/10)
 		wantValue(t, &s.Groups[0].Tasks[0].Score, float64(points)*0.4)
 		wantValue(t, &s.Groups[0].Tasks[2].Score, float64(points)*0.6)
 	}
+}
+
+func TestMixedGroupExtraCredit(t *testing.T) {
+	d := gradeDeadlines(t, `
+scoring:
+  maxMark: 10
+  defaultGroup: all
+  groups: [{name: all, weight: 10, maxScore: 100}]
+assignments:
+- {title: Practice, tasks: [{task: hw, score: 20}]}
+- {title: Exam, tasks: [{task: exam, kind: manual, score: 100}]}
+`)
+	s := courseScores(t, d, scored("hw", 10), scored("exam", 70))
+	hw := s.Breakdown.Items[1]
+	if hw.MaxScore != 20 || hw.Weight != 2 || s.FinalMark != 8 {
+		t.Fatalf("unexpected extra credit: %+v, mark %g", hw, s.FinalMark)
+	}
+	wantValue(t, hw.Contribution, 1)
 }
 
 func TestUnroundedLegacyGrade(t *testing.T) {

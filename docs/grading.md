@@ -64,6 +64,13 @@ final mark without requiring a login. The Tasks page, retakes and the
 standings API use the same calculation. Standings are ordered by
 `FinalMark` descending, then by name.
 
+The Tasks page shows the score, weight and contribution of each manual task
+and one homework subtotal per scoring group. In a mixed group, the homework
+row uses the points left on the group's scale after reserving the manual
+task maxima. If these cover the entire scale, homework earns extra credit
+and its row shows the sum of the homework maxima. All contributions still
+use the same group denominator.
+
 - With `maxMark`, `FinalMark` is the rounded course mark. The API also
   returns `Breakdown` with the contributions and the raw `Accumulated`
   mark. While a manual task is pending, `FinalMark` is 0 and `Accumulated`
