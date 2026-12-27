@@ -2,9 +2,7 @@ package main
 
 import (
 	"fmt"
-	"os"
 
-	"github.com/bigredeye/notmanytask/pkg/client/notmanytask"
 	"github.com/spf13/cobra"
 )
 
@@ -27,7 +25,7 @@ func makeDumpSuccessfulSubmits() *cobra.Command {
 }
 
 func dumpSuccessfulSubmits(group, task string) error {
-	nmt, err := notmanytask.NewClient("https://cpp-hse.net", os.Getenv("NOTMANYTASK_TOKEN"))
+	nmt, err := newClient()
 	if err != nil {
 		return err
 	}

@@ -47,6 +47,7 @@ endpoints:
   api:
     report: /api/report
     flag: /api/flag
+    grades: /api/grades
     standings: /api/standings
 
 # telegram:
@@ -74,6 +75,12 @@ testing:
   tokens:
   - {GRADER_OR_CRASHME_TOKEN}
   - {GRADER_OR_CRASHME_TOKEN_2}
+
+# Optional teacher credentials, also configurable via NMT_GRADING_TOKENS.
+# Keep these separate from the grader and student CI.
+# grading:
+#   tokens:
+#   - "{TEACHER_TOKEN}"
 
 groups:
 - name: hse

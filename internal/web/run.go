@@ -4,7 +4,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
 	"sync"
 
 	"github.com/bigredeye/notmanytask/internal/config"
@@ -23,7 +22,6 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	log.Printf("Parsed config: %+v", config)
 
 	logger, err := zlog.Init(config.Log)
 	if err != nil {

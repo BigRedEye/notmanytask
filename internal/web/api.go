@@ -1,11 +1,13 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/bigredeye/notmanytask/api"
+	"github.com/bigredeye/notmanytask/internal/config"
 	"github.com/bigredeye/notmanytask/internal/deadlines"
 	lf "github.com/bigredeye/notmanytask/internal/logfield"
 	"github.com/gin-gonic/gin"
@@ -19,12 +21,14 @@ type apiService struct {
 func setupApiService(server *server, r *gin.Engine) error {
 	s := apiService{webService{server, server.config, server.logger}}
 
-	r.POST(server.config.Endpoints.Api.Report, s.report)
-	r.POST(server.config.Endpoints.Api.Flag, s.createFlag)
-	r.POST(server.config.Endpoints.Api.Override, s.validateToken, s.override)
-	r.POST(server.config.Endpoints.Api.ChangeGroup, s.changeGroup)
-	r.GET(server.config.Endpoints.Api.Standings, s.validateToken, s.standings)
-	r.GET(server.config.Endpoints.Api.ListGroupMembers, s.validateToken, s.listGroupMembers)
+	e := s.config.Endpoints.Api
+	r.POST(e.Report, s.report)
+	r.POST(e.Flag, s.createFlag)
+	r.POST(e.Override, requireToken(s.config.Testing), s.override)
+	r.POST(e.ChangeGroup, s.changeGroup)
+	r.POST(cmp.Or(e.Grades, api.GradesPath), requireToken(s.config.Grading), s.grades)
+	r.GET(e.Standings, requireToken(s.config.Testing, s.config.Grading), s.standings)
+	r.GET(e.ListGroupMembers, requireToken(s.config.Testing), s.listGroupMembers)
 
 	return nil
 }
@@ -60,15 +64,13 @@ func (s apiService) report(c *gin.Context) {
 	}
 
 	s.log.Info("Parsed report json",
-		lf.Token(req.Token),
 		lf.ProjectName(req.ProjectName),
 		lf.GitlabID(userID),
 		lf.PipelineID(id),
 		zap.String("report_status", req.Status),
 	)
 
-	if !s.isTokenValid(req.Token) {
-		s.log.Warn("Unknown token", lf.Token(req.Token))
+	if !s.config.Testing.Allows(req.Token) {
 		onError(http.StatusUnauthorized, fmt.Errorf("invalid or expired token"))
 		return
 	}
@@ -105,12 +107,10 @@ func (s apiService) createFlag(c *gin.Context) {
 	}
 
 	s.log.Info("Parsed flag request json",
-		lf.Token(req.Token),
 		zap.String("task", req.Task),
 	)
 
-	if !s.isTokenValid(req.Token) {
-		s.log.Warn("Unknown token", lf.Token(req.Token))
+	if !s.config.Testing.Allows(req.Token) {
 		onError(http.StatusUnauthorized, fmt.Errorf("invalid or expired token"))
 		return
 	}
@@ -184,6 +184,7 @@ func (s apiService) override(c *gin.Context) {
 		onError(http.StatusInternalServerError, err)
 		return
 	}
+	s.server.cache.DeletePrefix("scores/" + user.GroupName + "/")
 	s.log.Info("Score was overriden", zap.String("task", req.Task), lf.GitlabLogin(req.Login), zap.Int("score", req.Score), zap.String("status", req.Status))
 
 	c.JSON(http.StatusOK, &api.OverrideResponse{
@@ -212,13 +213,11 @@ func (s apiService) changeGroup(c *gin.Context) {
 	}
 
 	s.log.Info("Parsed change group request json",
-		lf.Token(req.Token),
 		zap.String("login", req.Login),
 		zap.String("group_name", req.GroupName),
 	)
 
-	if !s.isTokenValid(req.Token) {
-		s.log.Warn("Unknown token", lf.Token(req.Token))
+	if !s.config.Testing.Allows(req.Token) {
 		onError(http.StatusUnauthorized, fmt.Errorf("invalid or expired token"))
 		return
 	}
@@ -357,24 +356,14 @@ func (s apiService) standings(c *gin.Context) {
 	})
 }
 
-func (s apiService) validateToken(c *gin.Context) {
-	token := c.GetHeader("token")
-	if !s.isTokenValid(token) {
-		c.JSON(http.StatusUnauthorized, &api.Status{
-			Ok:    false,
-			Error: "Invalid or expired token",
-		})
-		c.Abort()
-		return
-	}
-	c.Next()
-}
-
-func (s apiService) isTokenValid(token string) bool {
-	for _, ttoken := range s.config.Testing.Tokens {
-		if token == ttoken {
-			return true
+func requireToken(allowed ...config.TokenConfig) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		token := c.GetHeader("Token")
+		for _, tokens := range allowed {
+			if tokens.Allows(token) {
+				return
+			}
 		}
+		c.AbortWithStatusJSON(http.StatusUnauthorized, api.Status{Error: "invalid or expired token"})
 	}
-	return false
 }

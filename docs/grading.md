@@ -85,6 +85,71 @@ use the same group denominator.
   `FinalMark` and use the existing `showMarks` setting. Homework points
   are grouped before weighting so that equal totals tie across weeks.
 
+## Entering grades
+
+Set `grading.tokens` on the server to a list of teacher tokens, or set
+`NMT_GRADING_TOKENS` to a comma-separated list. With no tokens configured,
+manual writes are disabled. Teacher tokens allow grades and standings for
+this server. Keep them separate from `testing.tokens` and out of student CI.
+
+Set `NOTMANYTASK_TOKEN` in the teacher's shell and choose the course with
+`NOTMANYTASK_ENDPOINT` or `--endpoint` (default `https://cpp-hse.net`).
+Use the final server URL directly. The client does not follow redirects.
+The commands below use the example tasks above and the default group
+`hse`. Pass `--group` to select another group.
+
+For one task, create a CSV file with this header and one row per student.
+
+```csv
+login,score
+alice,7
+bob,0
+```
+
+```sh
+nmt grade import --task exam/first --dry-run first.csv
+nmt grade import --task exam/first first.csv
+nmt grade set --task exam/second --user alice --pending
+nmt grade set --task exam/second --user alice --score 0
+nmt grade reset --task exam/second --user alice
+nmt dump standings > standings.tsv
+```
+
+For multiple tasks, omit `--task` and use the header `login,task,score`.
+Use `-` as the filename for stdin. A score must be an integer in the task's
+range, `pending` or `reset`. Omitted rows keep their previous values.
+An empty score, unknown student, wrong group, non-manual task, duplicate
+login/task pair or invalid score rejects the entire file.
+
+All three grade commands print the previous and requested values as TSV.
+`--dry-run` validates the same batch without writing. An actual import checks
+the batch again and commits all rows together. The standings dump uses
+`FinalMark` from the server and appends a `<task>:status` column for every
+manual task, so an automatic score remains distinguishable from a recorded
+one. Check for `pending` before submitting final marks.
+
+### HTTP API
+
+Send a JSON body to `POST /api/grades` with the teacher token in the
+`Token` header. The same endpoint accepts one grade or a batch.
+
+```json
+{
+  "group": "hse",
+  "dry_run": true,
+  "grades": [
+    {"login": "alice", "task": "exam/first", "score": 7},
+    {"login": "alice", "task": "exam/second", "action": "pending"},
+    {"login": "bob", "task": "exam/second", "action": "reset"}
+  ]
+}
+```
+
+Supply exactly one of `score` and `action` per entry. Omit `dry_run` or set
+it to `false` to apply the batch. Successful responses include `ok: true`
+and a `changes` list with login, task, before and after values. Read the
+resulting course marks from `GET /api/standings?group=hse`.
+
 ## Records
 
 The flag and override endpoints cannot set manual grades. Records are

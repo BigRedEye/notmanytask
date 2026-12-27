@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"time"
 
+	"github.com/bigredeye/notmanytask/pkg/client/notmanytask"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -27,6 +29,8 @@ func unwrap[T any](value T, err error) T {
 var version = "dev"
 
 var (
+	endpoint string
+
 	rootCmd = &cobra.Command{
 		Use:     "nmt",
 		Short:   "Notmanytask client",
@@ -47,9 +51,19 @@ func initLogging() {
 	log = unwrap(config.Build())
 }
 
+func newClient() (*notmanytask.Client, error) {
+	token := os.Getenv("NOTMANYTASK_TOKEN")
+	if token == "" {
+		return nil, fmt.Errorf("set NOTMANYTASK_TOKEN to access the NMT API")
+	}
+	return notmanytask.NewClient(endpoint, token)
+}
+
 func initCommands() {
+	rootCmd.PersistentFlags().StringVar(&endpoint, "endpoint", cmp.Or(os.Getenv("NOTMANYTASK_ENDPOINT"), "https://cpp-hse.net"), "NMT server URL")
 	dumpCmd.AddCommand(makeDumpStandingsCommand())
 	dumpCmd.AddCommand(makeDumpSuccessfulSubmits())
+	rootCmd.AddCommand(makeGradeCommand())
 	rootCmd.AddCommand(makeOverrideCommand())
 	rootCmd.AddCommand(makeRenderCommand())
 	rootCmd.AddCommand(makePublishCommand())
@@ -63,7 +77,6 @@ func init() {
 
 func main() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Command failed: %s", err.Error())
 		os.Exit(1)
 	}
 }

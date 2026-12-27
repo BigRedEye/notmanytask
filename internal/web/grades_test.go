@@ -48,6 +48,7 @@ func gradeServer(t *testing.T) (*server, *gin.Engine) {
 	cfg := &config.Config{}
 	cfg.Groups = config.GroupsConfig{{Name: "hse", DeadlinesURL: source.URL, DeadlinesFormat: "v2"}}
 	cfg.Testing.Tokens = []string{"grader"}
+	cfg.Grading.Tokens = []string{"teacher"}
 	cfg.GitLab.BaseURL = "https://gitlab.invalid"
 	cfg.GitLab.Group.ID = 1
 	cfg.Server.Cookies.AuthenticationKey = strings.Repeat("ab", 32)
@@ -105,6 +106,74 @@ func studentCookie(t *testing.T, s *server, user *models.User) *http.Cookie {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
 	return w.Result().Cookies()[0]
+}
+
+func TestGradeBatch(t *testing.T) {
+	s, r := gradeServer(t)
+	gradeStudent(t, s, "alice", 1)
+	gradeStudent(t, s, "bob", 2)
+	other := gradeStudent(t, s, "eve", 3)
+	other.GroupName = "other"
+	if err := s.db.SetUserGroupName(other); err != nil {
+		t.Fatal(err)
+	}
+
+	post := func(token, body string, code int) api.GradesResponse {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, api.GradesPath, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Token", token)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		var res api.GradesResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || w.Code != code || res.Ok != (code == 200) || (!res.Ok && res.Error == "") {
+			t.Fatalf("want %d for %s, got %d: %s (%v)", code, body, w.Code, w.Body, err)
+		}
+		return res
+	}
+	checkEmpty := func() {
+		t.Helper()
+		if rows, err := s.db.ListOverrides(); err != nil || len(rows) != 0 {
+			t.Fatalf("unexpected writes: %+v, %v", rows, err)
+		}
+	}
+
+	const first = `{"login":"alice","task":"exam_first","score":0}`
+	const second = `{"login":"bob","task":"exam_second","score":9}`
+	const batch = `{"group":"hse","grades":[` + first + `,` + second + `]}`
+	post("", batch, 401)
+	post("grader", batch, 401)
+	post("teacher", strings.Replace(batch, "hse", "other", 1), 400)
+	post("teacher", `{"group":"hse","grades":[]}`, 400)
+	post("teacher", strings.Replace(batch, "{", `{"dryRun":true,`, 1), 400)
+	post("teacher", batch+batch, 400)
+	for _, bad := range []string{
+		first,
+		`{"login":"unknown","task":"exam_first","score":8}`,
+		`{"login":"eve","task":"exam_first","score":8}`,
+		`{"login":"alice","task":"missing","score":8}`,
+		`{"login":"alice","task":"exercise","action":"reset"}`,
+		`{"login":"bob","task":"exam_first","score":11}`,
+		`{"login":"bob","task":"exam_first","score":-1}`,
+		`{"login":"bob","task":"exam_first","score":0.5}`,
+		`{"login":"bob","task":"exam_first"}`,
+		`{"login":"bob","task":"exam_second","action":"auto"}`,
+		`{"login":"bob","task":"exam_second","score":0,"action":"pending"}`,
+	} {
+		post("teacher", strings.Replace(batch, second, bad, 1), 400)
+	}
+	dry := post("teacher", strings.Replace(batch, "{", `{"dry_run":true,`, 1), 200)
+	if len(dry.Changes) != 2 || dry.Changes[0].After != "0" || dry.Changes[1].Before != "auto (default)" {
+		t.Fatalf("bad preview: %+v", dry)
+	}
+	checkEmpty()
+
+	// A failure after the first upsert must roll back the entire import.
+	if err := s.db.Exec("ALTER TABLE overridden_scores ADD CONSTRAINT fail_second CHECK (gitlab_login <> 'bob')").Error; err != nil {
+		t.Fatal(err)
+	}
+	post("teacher", batch, 500)
+	checkEmpty()
 }
 
 func TestManualGradeStandings(t *testing.T) {

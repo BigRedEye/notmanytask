@@ -31,6 +31,25 @@ func TestFindBySecret(t *testing.T) {
 	}
 }
 
+func TestGradingTokens(t *testing.T) {
+	var c Config
+	c.GitLab.Group.Name = "course"
+	c.Testing.Tokens = []string{"grader"}
+	if c.Grading.Allows("") || c.Grading.Allows("grader") || c.Validate() != nil {
+		t.Fatal("manual grading should be disabled by default")
+	}
+	for _, token := range []string{"", " ", "grader"} {
+		c.Grading.Tokens = []string{token}
+		if c.Validate() == nil {
+			t.Errorf("accepted invalid teacher token %q", token)
+		}
+	}
+	c.Grading.Tokens = []string{"teacher"}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidateMergeRequests(t *testing.T) {
 	interval := 60 * time.Second
 	cases := []struct {

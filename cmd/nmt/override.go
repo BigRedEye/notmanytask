@@ -1,9 +1,6 @@
 package main
 
 import (
-	"os"
-
-	"github.com/bigredeye/notmanytask/pkg/client/notmanytask"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
@@ -31,7 +28,7 @@ func makeOverrideCommand() *cobra.Command {
 }
 
 func overrideScores(task, user, status string, score int) error {
-	nmt, err := notmanytask.NewClient("https://cpp-hse.net", os.Getenv("NOTMANYTASK_TOKEN"))
+	nmt, err := newClient()
 	if err != nil {
 		return err
 	}

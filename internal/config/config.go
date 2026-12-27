@@ -2,6 +2,8 @@ package config
 
 import (
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/bigredeye/notmanytask/pkg/conf"
@@ -75,6 +77,7 @@ type EndpointsConfig struct {
 		Report           string
 		Flag             string
 		Override         string
+		Grades           string
 		ChangeGroup      string
 		Standings        string
 		ListGroupMembers string
@@ -102,8 +105,12 @@ type DataBaseConfig struct {
 	Name string
 }
 
-type TestingConfig struct {
+type TokenConfig struct {
 	Tokens []string
+}
+
+func (c TokenConfig) Allows(token string) bool {
+	return token != "" && slices.Contains(c.Tokens, token)
 }
 
 type SubgroupConfig struct {
@@ -197,7 +204,8 @@ type Config struct {
 	Endpoints     EndpointsConfig
 	Server        ServerConfig
 	DataBase      DataBaseConfig
-	Testing       TestingConfig
+	Testing       TokenConfig
+	Grading       TokenConfig
 	Groups        GroupsConfig
 	PullIntervals PullIntervalsConfig
 	Telegram      *TelegramBotConfig
@@ -217,6 +225,11 @@ func ParseConfig() (*Config, error) {
 func (c *Config) Validate() error {
 	if c.GitLab.Group.Name == "" {
 		return errors.New("gitlab.group.name is required")
+	}
+	for _, token := range c.Grading.Tokens {
+		if token == "" || token != strings.TrimSpace(token) || c.Testing.Allows(token) {
+			return errors.New("grading.tokens must be nonempty, trimmed and distinct from testing.tokens")
+		}
 	}
 	if c.Telegram != nil && c.Telegram.Proxy != "" {
 		u, err := url.Parse(c.Telegram.Proxy)

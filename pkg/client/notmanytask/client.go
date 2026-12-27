@@ -18,6 +18,7 @@ type Client struct {
 func NewClient(endpoint, token string) (*Client, error) {
 	client := resty.New().
 		SetBaseURL(endpoint).
+		SetRedirectPolicy(resty.NoRedirectPolicy()).
 		SetTimeout(time.Second * 10).
 		SetRetryCount(3)
 
@@ -28,8 +29,9 @@ func NewClient(endpoint, token string) (*Client, error) {
 
 func (c *Client) LoadStandings(group string) (*scorer.Standings, error) {
 	res := &api.StandingsResponse{}
-	_, err := c.client.R().
+	resp, err := c.client.R().
 		SetResult(res).
+		SetError(res).
 		SetQueryParam("group", group).
 		Get("/api/standings")
 
@@ -37,11 +39,27 @@ func (c *Client) LoadStandings(group string) (*scorer.Standings, error) {
 		return nil, fmt.Errorf("failed to fetch standings: %w", err)
 	}
 
-	if !res.Ok {
-		return nil, fmt.Errorf("failed to fetch standings: %s (res: %+v)", res.Error, res)
+	if !resp.IsSuccess() || !res.Ok || res.Standings == nil {
+		return nil, fmt.Errorf("failed to fetch standings (%s): %s", resp.Status(), res.Error)
 	}
 
 	return res.Standings, nil
+}
+
+func (c *Client) ApplyGrades(req api.GradesRequest) ([]api.GradeChange, error) {
+	var res api.GradesResponse
+	// A retry after a lost response could overwrite a later correction.
+	resp, err := c.client.R().
+		AddRetryCondition(func(*resty.Response, error) bool { return false }).
+		SetResult(&res).SetError(&res).
+		SetBody(req).Post(api.GradesPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to submit grades: %w", err)
+	}
+	if !resp.IsSuccess() || !res.Ok {
+		return nil, fmt.Errorf("failed to submit grades (%s): %s", resp.Status(), res.Error)
+	}
+	return res.Changes, nil
 }
 
 func (c *Client) LoadUsers(group string) ([]*models.User, error) {
